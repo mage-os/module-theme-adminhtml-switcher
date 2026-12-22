@@ -17,6 +17,12 @@
     "magento/module-backend": "^102.0",
     "magento/module-config": "^101.0"
   },
+  "repositories": [
+    {
+      "type": "composer",
+      "url": "https://mirror.mage-os.org"
+    }
+  ],
   "autoload": {
     "files": [
       "registration.php"
@@ -24,5 +30,8 @@
     "psr-4": {
       "MageOS\\ThemeAdminhtmlSwitcher\\": ""
     }
+  },
+  "config": {
+    "allow-plugins": false
   }
 }
