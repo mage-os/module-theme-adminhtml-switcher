@@ -2,9 +2,15 @@
 
 namespace MageOS\ThemeAdminhtmlSwitcher\Plugin;
 
+use LogicException;
 use Magento\Framework\App\Area;
 use Magento\Framework\App\Config\ScopeConfigInterface;
+use Magento\Framework\App\ObjectManager;
+use Magento\Framework\Component\ComponentRegistrar;
+use Magento\Framework\Component\ComponentRegistrarInterface;
+use Magento\Framework\View\Design\Theme\FlyweightFactory;
 use Magento\Theme\Model\View\Design;
+use Psr\Log\LoggerInterface;
 
 class ThemeAdminhtmlSwitcherPlugin
 {
@@ -14,9 +20,15 @@ class ThemeAdminhtmlSwitcherPlugin
 
     /**
      * @param ScopeConfigInterface $scopeConfig
+     * @param FlyweightFactory|null $themeFactory
+     * @param ComponentRegistrarInterface|null $componentRegistrar
+     * @param LoggerInterface|null $logger
      */
     public function __construct(
-        ScopeConfigInterface $scopeConfig
+        ScopeConfigInterface $scopeConfig,
+        private readonly ?FlyweightFactory $themeFactory = null,
+        private readonly ?ComponentRegistrarInterface $componentRegistrar = null,
+        private readonly ?LoggerInterface $logger = null
     ) {
         $this->scopeConfig = $scopeConfig;
     }
@@ -42,6 +54,39 @@ class ThemeAdminhtmlSwitcherPlugin
             ScopeConfigInterface::SCOPE_TYPE_DEFAULT
         );
 
-        return [$activeTheme ?? $themeId, $area];
+        if ($activeTheme === null) {
+            return [$themeId, $area];
+        }
+
+        if ($this->isThemeAvailable($activeTheme)) {
+            return [$activeTheme, $area];
+        }
+
+        $logger = $this->logger ?? ObjectManager::getInstance()->get(LoggerInterface::class);
+        $logger->warning('Configured Admin theme is unavailable; using the incoming theme.', [
+            'active_theme' => $activeTheme,
+        ]);
+
+        return [$themeId, $area];
+    }
+
+    /**
+     * Check whether the configured theme is registered and loadable for Admin.
+     *
+     * @param mixed $activeTheme
+     * @return bool
+     */
+    private function isThemeAvailable(mixed $activeTheme): bool
+    {
+        $themeFactory = $this->themeFactory ?? ObjectManager::getInstance()->get(FlyweightFactory::class);
+        $registrar = $this->componentRegistrar
+            ?? ObjectManager::getInstance()->get(ComponentRegistrarInterface::class);
+        try {
+            $theme = $themeFactory->create($activeTheme, Area::AREA_ADMINHTML);
+            $path = $registrar->getPath(ComponentRegistrar::THEME, $theme->getFullPath());
+            return $theme->getArea() === Area::AREA_ADMINHTML && $path !== null;
+        } catch (LogicException) {
+            return false;
+        }
     }
 }
