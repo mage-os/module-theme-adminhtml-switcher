@@ -83,8 +83,10 @@ class ThemeAdminhtmlSwitcherPlugin
             ?? ObjectManager::getInstance()->get(ComponentRegistrarInterface::class);
         try {
             $theme = $themeFactory->create($activeTheme, Area::AREA_ADMINHTML);
-            $path = $registrar->getPath(ComponentRegistrar::THEME, $theme->getFullPath());
-            return $theme->getArea() === Area::AREA_ADMINHTML && $path !== null;
+            $fullPath = $theme->getFullPath();
+            return $fullPath !== null
+                && $theme->getArea() === Area::AREA_ADMINHTML
+                && $registrar->getPath(ComponentRegistrar::THEME, $fullPath) !== null;
         } catch (LogicException) {
             return false;
         }
